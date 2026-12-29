@@ -538,6 +538,132 @@ body {
   box-shadow: 0 0 24px rgba(78, 255, 176, 0.35), inset 0 0 18px rgba(78, 255, 176, 0.12);
 }
 
+.level-card.locked {
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.level-card.locked:hover {
+  transform: none;
+  border-color: rgba(255, 77, 109, 0.45);
+  box-shadow: none;
+}
+
+.progress-wrap {
+  margin: 14px 0 8px;
+  text-align: left;
+}
+
+.progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.progress-count {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--emerald);
+}
+
+.progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--cyan), var(--emerald));
+  box-shadow: 0 0 12px rgba(78, 255, 176, 0.6);
+  transition: width 0.25s ease;
+}
+
+.level-preview {
+  position: relative;
+  width: 100%;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(94, 242, 255, 0.2);
+}
+
+.level-preview svg {
+  display: block;
+  width: 100%;
+  height: 86px;
+}
+
+.status-badge {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+}
+
+.status-badge.unlocked {
+  background: rgba(6, 46, 52, 0.85);
+  color: var(--emerald);
+  border: 1px solid rgba(78, 255, 176, 0.55);
+}
+
+.status-badge.locked {
+  background: rgba(42, 12, 32, 0.9);
+  color: #ff8fb0;
+  border: 1px solid rgba(255, 77, 109, 0.55);
+}
+
+.status-badge.cleared {
+  background: rgba(16, 62, 46, 0.9);
+  color: var(--gold);
+  border: 1px solid rgba(255, 212, 94, 0.65);
+}
+
+.level-meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.diff-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.68rem;
+  color: var(--text-dim);
+}
+
+.diff-pips em {
+  margin-left: 4px;
+  font-style: normal;
+}
+
+.pip {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.pip.on {
+  background: var(--emerald);
+  box-shadow: 0 0 6px var(--emerald);
+}
+
+.pip.hard {
+  background: #ff5d7d;
+  box-shadow: 0 0 6px #ff5d7d;
+}
+
 .level-num {
   font-size: 0.72rem;
   font-weight: 800;

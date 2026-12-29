@@ -118,16 +118,47 @@ async function bootstrap() {
 
   const audio = new SoundSynth();
   let selectedLevel = 1;
+  const PROG_KEY = 'coral_alembic_cleared_levels';
+  const clearedLevels = new Set(JSON.parse(localStorage.getItem(PROG_KEY) || '[]'));
+
+  function saveProgress() {
+    localStorage.setItem(PROG_KEY, JSON.stringify([...clearedLevels]));
+  }
+
+  function renderProgression() {
+    const count = clearedLevels.size;
+    const progressText = document.getElementById('progress-text');
+    const progressFill = document.getElementById('progress-fill');
+    if (progressText) progressText.textContent = `${count} / 2 Cleared`;
+    if (progressFill) progressFill.style.width = `${(count / 2) * 100}%`;
+
+    const level2Unlocked = clearedLevels.has(1);
+    ui.levelCards.forEach((card) => {
+      const lvl = Number(card.dataset.level);
+      const badge = card.querySelector(`[data-status-badge="${lvl}"]`);
+      const isUnlocked = lvl === 1 || level2Unlocked;
+      const isCleared = clearedLevels.has(lvl);
+      card.classList.toggle('locked', !isUnlocked);
+      if (badge) {
+        badge.className = 'status-badge ' + (isCleared ? 'cleared' : isUnlocked ? 'unlocked' : 'locked');
+        badge.textContent = isCleared ? '✓ CLEARED' : isUnlocked ? 'UNLOCKED' : '🔒 LOCKED';
+      }
+    });
+  }
 
   const engine = new CoralAlembicEngine(ui.canvas, assets, audio, {
     onHudUpdate: updateHud,
     onStateChange: updateOverlays,
     onLevelComplete: ({ level, levelName, score, time, temp, charge }) => {
+      clearedLevels.add(level);
+      saveProgress();
+      renderProgression();
       ui.lcSubtitle.textContent = `Level ${level}: ${levelName} stabilized.`;
       ui.lcScore.textContent = score.toLocaleString();
       ui.lcTime.textContent = formatTime(time);
       ui.lcTemp.textContent = `${temp}°`;
       ui.lcCharge.textContent = `${charge}%`;
+      ui.btnNextLevel.classList.toggle('hidden', level >= 2);
     },
     onGameOver: ({ score, best, distilled, level }) => {
       ui.finalScore.textContent = score.toLocaleString();
@@ -139,20 +170,27 @@ async function bootstrap() {
 
   // Main menu & state transitions
   ui.btnPlay.addEventListener('click', () => engine.start(selectedLevel));
-  ui.btnLevels.addEventListener('click', () => engine.setState(GAME_STATES.LEVEL_SELECT));
+  ui.btnLevels.addEventListener('click', () => {
+    renderProgression();
+    engine.setState(GAME_STATES.LEVEL_SELECT);
+  });
   ui.btnLevelsBack.addEventListener('click', () => engine.setState(GAME_STATES.MENU));
   ui.btnStartSelected.addEventListener('click', () => engine.start(selectedLevel));
 
   ui.levelCards.forEach((card) => {
     card.addEventListener('click', () => {
-      selectedLevel = Number(card.dataset.level) || 1;
+      const lvl = Number(card.dataset.level) || 1;
+      if (card.classList.contains('locked')) return;
+      selectedLevel = lvl;
       ui.levelCards.forEach((c) => c.classList.toggle('selected', c === card));
       const meta = LEVEL_META[selectedLevel];
       ui.selectedLevelLabel.textContent = meta
-        ? `Cycle ${selectedLevel} — ${meta.name}`
-        : `Cycle ${selectedLevel}`;
+        ? `Level ${selectedLevel} — ${meta.name}`
+        : `Level ${selectedLevel}`;
     });
   });
+
+  renderProgression();
 
   ui.btnInstructions.addEventListener('click', () => {
     ui.overlayMenu.classList.add('hidden');

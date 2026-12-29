@@ -29,10 +29,8 @@ export const GAME_STATES = Object.freeze({
 });
 
 export const LEVEL_META = {
-  1: { name: 'Sunlit Shallows', targetDistills: 3, timeLimit: 90 },
-  2: { name: 'Biolume Trench', targetDistills: 4, timeLimit: 100 },
-  3: { name: 'Prism Caldera', targetDistills: 5, timeLimit: 110 },
-  4: { name: 'Abyssal Sanctum', targetDistills: 6, timeLimit: 120 },
+  1: { name: 'Introductory Reef', targetDistills: 3, timeLimit: 90, difficulty: 'Relaxed' },
+  2: { name: 'High Pressure Finale', targetDistills: 5, timeLimit: 110, difficulty: 'Intense' },
 };
 
 export const GAME_CONFIG = {
