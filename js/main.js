@@ -23,6 +23,8 @@ const ui = {
   pulse: document.getElementById('hud-pulse'),
   slots: Array.from(document.querySelectorAll('#chamber-slots .slot')),
   recipeHint: document.getElementById('recipe-hint'),
+  guideBanner: document.getElementById('guide-banner'),
+  guideText: document.getElementById('guide-text'),
   overlayMenu: document.getElementById('overlay-menu'),
   overlayLevels: document.getElementById('overlay-levels'),
   overlayInstructions: document.getElementById('overlay-instructions'),
@@ -83,10 +85,26 @@ function updateHud({ score, level, distilled, targetDistills, timer, combo, heal
   if (chamber.length === 0) ui.recipeHint.textContent = 'Fill 3 spores to distill';
   else if (chamber.length === 1) ui.recipeHint.textContent = '2 more spores to distill';
   else ui.recipeHint.textContent = '1 more spore to distill!';
+
+  if (level === 1 && !ui.hud.classList.contains('hidden')) {
+    ui.guideBanner.classList.remove('hidden');
+    if (distilled === 0) {
+      ui.guideText.textContent = 'Step 1: Collect 3 glowing spores or press [R] to route vapor fractions into matching flasks.';
+    } else if (distilled === 1) {
+      ui.guideText.textContent = 'Step 2: Great! Press [C] or click the center condenser to boost condensation & cool Flask Temp.';
+    } else {
+      ui.guideText.textContent = 'Step 3: Almost done! Keep nodes balanced ([F] flips charge) and distill 1 more elixir.';
+    }
+  } else {
+    ui.guideBanner.classList.add('hidden');
+  }
 }
 
 function updateOverlays(state) {
   ui.hud.classList.toggle('hidden', state === GAME_STATES.MENU || state === GAME_STATES.LEVEL_SELECT);
+  if (state !== GAME_STATES.PLAYING) {
+    ui.guideBanner.classList.add('hidden');
+  }
   ui.overlayMenu.classList.toggle('hidden', state !== GAME_STATES.MENU);
   ui.overlayLevels.classList.toggle('hidden', state !== GAME_STATES.LEVEL_SELECT);
   ui.overlayInstructions.classList.add('hidden');
