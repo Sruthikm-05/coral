@@ -437,7 +437,19 @@ export class CoralAlembicEngine {
     }
 
     const chargeRatio = this.pulseEnergy / GAME_CONFIG.maxPulse;
-    this.network.update(dt, chargeRatio, this.distilledCount, this.targetDistills);
+    this.network.update(dt, chargeRatio, this.distilledCount, this.targetDistills, ({ type, color, flask, match }) => {
+      if (this.state !== GAME_STATES.PLAYING) return;
+      if (match) {
+        const reward = 60 * this.combo;
+        this.score += reward;
+        this.pulseEnergy = Math.min(GAME_CONFIG.maxPulse, this.pulseEnergy + 8);
+        this.audio.collect(1);
+        this.spawnBurst(flask.x, flask.y - 12, color, 8);
+        this.texts.push(new FloatingText(flask.x, flask.y - 34, `+${reward} ${SPORE_META[type].label} Condensed`, color));
+      } else {
+        this.texts.push(new FloatingText(flask.x, flask.y - 30, 'Mismatch', 'rgba(234,250,255,0.55)'));
+      }
+    });
   }
 
   update(dt) {

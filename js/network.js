@@ -17,6 +17,8 @@ export class AlembicNetwork {
     this.selectedNodeIndex = 0;
     this.currentDir = 'both'; // 'both' | 'left' | 'right'
     this.condensingBoost = false;
+    this.packets = [];
+    this.packetTimer = 0.8;
   }
 
   getSelectedNode() {
@@ -136,7 +138,7 @@ export class AlembicNetwork {
     }));
   }
 
-  update(dt, chargeRatio, distilledCount, targetDistills) {
+  update(dt, chargeRatio, distilledCount, targetDistills, onFractionCollected) {
     const boostMult = this.condensingBoost ? 1.85 : 1;
     this.chargeFlow += dt * (1.2 + chargeRatio * 2.2) * boostMult;
 
@@ -144,10 +146,42 @@ export class AlembicNetwork {
       n.charge = chargeRatio;
     });
 
+    // Spawn vapor fraction packets from the nodes when no rail conflict
+    if (!this.hasRailConflict() && this.flasks.length === 3) {
+      this.packetTimer -= dt * boostMult;
+      if (this.packetTimer <= 0) {
+        this.packetTimer = 1.65;
+        const fractions = ['cyan', 'gold', 'magenta'];
+        const type = fractions[Math.floor(Math.random() * fractions.length)];
+        const pipeIdx = this.currentDir === 'left' ? 0 : this.currentDir === 'right' ? 2 : Math.floor(Math.random() * 3);
+        const color = type === 'cyan' ? COLORS.cyan : type === 'gold' ? COLORS.gold : COLORS.magenta;
+        this.packets.push({ type, color, pipeIdx, t: 0, speed: 0.48 + Math.random() * 0.16 });
+      }
+    }
+
+    // Advance vapor/condensation droplets down the pipes to collection flasks
+    this.packets = this.packets.filter((pkt) => {
+      pkt.t += pkt.speed * dt * boostMult;
+      if (pkt.t >= 1) {
+        const flask = this.flasks[pkt.pipeIdx];
+        if (flask) {
+          const match = (pkt.pipeIdx === 0 && pkt.type === 'cyan')
+            || (pkt.pipeIdx === 1 && pkt.type === 'gold')
+            || (pkt.pipeIdx === 2 && pkt.type === 'magenta');
+          if (match) {
+            flask.fill = Math.min(1, flask.fill + 0.16);
+          }
+          onFractionCollected?.({ type: pkt.type, color: pkt.color, flask, match });
+        }
+        return false;
+      }
+      return true;
+    });
+
     // Fill collection flasks progressively based on distillation count
     const perFlask = Math.max(1, targetDistills / this.flasks.length);
     this.flasks.forEach((f, idx) => {
-      const targetFill = Math.max(0, Math.min(1, (distilledCount - idx * perFlask) / perFlask));
+      const targetFill = Math.max(f.fill, Math.max(0, Math.min(1, (distilledCount - idx * perFlask) / perFlask)));
       f.fill += (targetFill - f.fill) * Math.min(1, dt * 4);
     });
   }
@@ -174,6 +208,27 @@ export class AlembicNetwork {
       ctx.shadowBlur = 12;
       ctx.beginPath();
       ctx.arc(dx, dy, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Active separated vapor fraction packets traveling down condensation pipes
+    for (const pkt of this.packets) {
+      const pipe = this.condensationPipes[pkt.pipeIdx];
+      if (!pipe) continue;
+      const midY = (pipe.fromY + pipe.toY) * 0.45;
+      const px = this.cubicPoint(pipe.fromX, pipe.fromX, pipe.toX, pipe.toX, pkt.t);
+      const py = this.cubicPoint(pipe.fromY, midY, midY, pipe.toY, pkt.t);
+      ctx.save();
+      ctx.fillStyle = pkt.color;
+      ctx.shadowColor = pkt.color;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(px, py, 6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(px - 1.5, py - 1.5, 2, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
