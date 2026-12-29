@@ -279,8 +279,8 @@ export class CoralAlembicEngine {
 
     this.barriers = this.level >= 2
       ? [
-          { x: this.width * 0.25, y: this.height * 0.48, w: 120, h: 16, vx: 115, color: '#ff4d88' },
-          { x: this.width * 0.72, y: this.height * 0.64, w: 136, h: 16, vx: -135, color: '#a855f7' },
+          { x: this.width * 0.25, y: this.height * 0.48, w: 120, h: 16, vx: 115, color: '#ff4d88', cycle: 0, period: 5.5, open: false },
+          { x: this.width * 0.72, y: this.height * 0.64, w: 136, h: 16, vx: -135, color: '#a855f7', cycle: 2.75, period: 5.5, open: false },
         ]
       : [];
 
@@ -551,16 +551,21 @@ export class CoralAlembicEngine {
       return true;
     });
 
-    // Update moving tide barriers (Level 2)
+    // Update moving tide barriers (Level 2) with timed openings & rail restriction
     for (const b of this.barriers) {
+      b.cycle = (b.cycle + dt) % b.period;
+      b.open = b.cycle > b.period * 0.65;
+      b.warning = !b.open && b.cycle > b.period * 0.5;
       b.x += b.vx * dt;
       if (b.x - b.w / 2 < 24 || b.x + b.w / 2 > this.width - 24) {
         b.vx *= -1;
       }
-      const hitX = Math.abs(this.player.x - b.x) < b.w / 2 + this.player.radius * 0.7;
-      const hitY = Math.abs(this.player.y - b.y) < b.h / 2 + this.player.radius * 0.7;
-      if (hitX && hitY && this.player.hurtTimer <= 0) {
-        this.damagePlayer(14, this.player.x, this.player.y);
+      if (!b.open) {
+        const hitX = Math.abs(this.player.x - b.x) < b.w / 2 + this.player.radius * 0.7;
+        const hitY = Math.abs(this.player.y - b.y) < b.h / 2 + this.player.radius * 0.7;
+        if (hitX && hitY && this.player.hurtTimer <= 0) {
+          this.damagePlayer(14, this.player.x, this.player.y);
+        }
       }
     }
 
@@ -880,24 +885,47 @@ export class CoralAlembicEngine {
     const tempRatio = (this.flaskTemp - GAME_CONFIG.baseTemp) / (GAME_CONFIG.maxTemp - GAME_CONFIG.baseTemp);
     this.network.draw(ctx, this.elapsed, Math.max(0, Math.min(1, tempRatio)));
 
-    // Render moving tide barriers (Level 2)
+    // Render moving tide barriers (Level 2) with timed opening & warning indicators
     for (const b of this.barriers) {
       ctx.save();
-      ctx.fillStyle = 'rgba(22, 8, 36, 0.85)';
-      ctx.strokeStyle = b.color;
-      ctx.lineWidth = 2.5;
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = 16;
-      ctx.beginPath();
-      ctx.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 8);
-      ctx.fill();
-      ctx.stroke();
+      if (b.open) {
+        // Timed opening: translucent dashed outline, safe to pass
+        ctx.strokeStyle = 'rgba(78, 255, 176, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.beginPath();
+        ctx.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 8);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = 'rgba(78, 255, 176, 0.75)';
+        ctx.font = '700 10px "Inter", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('OPEN', b.x, b.y + 3.5);
+      } else {
+        ctx.fillStyle = 'rgba(22, 8, 36, 0.88)';
+        ctx.strokeStyle = b.warning ? '#ffd45e' : b.color;
+        ctx.lineWidth = b.warning ? 3 : 2.5;
+        ctx.shadowColor = b.warning ? '#ffd45e' : b.color;
+        ctx.shadowBlur = b.warning ? 22 : 16;
+        ctx.beginPath();
+        ctx.roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 8);
+        ctx.fill();
+        ctx.stroke();
 
-      ctx.fillStyle = b.color;
-      ctx.globalAlpha = 0.55;
-      ctx.beginPath();
-      ctx.roundRect(b.x - b.w / 2 + 8, b.y - 2, b.w - 16, 4, 2);
-      ctx.fill();
+        ctx.fillStyle = b.warning ? '#ffd45e' : b.color;
+        ctx.globalAlpha = 0.65;
+        ctx.beginPath();
+        ctx.roundRect(b.x - b.w / 2 + 8, b.y - 2, b.w - 16, 4, 2);
+        ctx.fill();
+
+        if (b.warning) {
+          ctx.globalAlpha = 0.95;
+          ctx.fillStyle = '#ffd45e';
+          ctx.font = '800 10px "Inter", system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚠ OPENING SOON', b.x, b.y - 12);
+        }
+      }
       ctx.restore();
     }
 
