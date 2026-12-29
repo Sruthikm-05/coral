@@ -29,6 +29,10 @@ export class CoralAlembicEngine {
     this.corals = [];
     this.plankton = [];
     this.jellies = [];
+    this.shelves = [];
+    this.kelp = [];
+    this.currents = [];
+    this.platforms = [];
 
     // Game stats
     this.score = 0;
@@ -89,6 +93,41 @@ export class CoralAlembicEngine {
       speed: 14 + Math.random() * 10,
       phase: Math.random() * Math.PI * 2,
       color: i % 2 === 0 ? COLORS.cyan : COLORS.magenta,
+    }));
+
+    // Layered glowing coral shelves (left, center-low, right)
+    this.shelves = [
+      { x: 0, y: this.height - 95, w: this.width * 0.34, h: 110, glow: COLORS.cyan },
+      { x: this.width * 0.28, y: this.height - 46, w: this.width * 0.44, h: 65, glow: COLORS.emerald },
+      { x: this.width * 0.66, y: this.height - 108, w: this.width * 0.36, h: 122, glow: COLORS.magenta },
+    ];
+
+    // Sunken alchemical laboratory platforms resting on the shelves
+    this.platforms = [
+      { x: this.width * 0.14, y: this.height - 108, w: 128, h: 16, lamp: COLORS.cyan },
+      { x: this.width * 0.5, y: this.height - 58, w: 156, h: 16, lamp: COLORS.gold },
+      { x: this.width * 0.84, y: this.height - 121, w: 132, h: 16, lamp: COLORS.magenta },
+    ];
+
+    // Swaying underwater kelp/plants
+    const kelpCount = Math.max(10, Math.floor(this.width / 95));
+    this.kelp = Array.from({ length: kelpCount }, (_, i) => ({
+      x: (i + 0.3) * (this.width / kelpCount) + (Math.random() - 0.5) * 30,
+      baseY: this.height + 6,
+      len: 75 + Math.random() * 95,
+      width: 6 + Math.random() * 5,
+      phase: Math.random() * Math.PI * 2,
+      color: i % 2 === 0 ? 'rgba(32, 168, 152, 0.55)' : 'rgba(20, 122, 168, 0.55)',
+      tip: i % 3 === 0 ? COLORS.emerald : COLORS.cyan,
+    }));
+
+    // Translucent ocean current ribbons
+    this.currents = Array.from({ length: 6 }, (_, i) => ({
+      y: this.height * (0.18 + i * 0.11),
+      amp: 12 + Math.random() * 14,
+      speed: 0.45 + Math.random() * 0.4,
+      offset: Math.random() * Math.PI * 2,
+      color: i % 2 === 0 ? 'rgba(59, 245, 255, 0.09)' : 'rgba(78, 255, 176, 0.07)',
     }));
   }
 
@@ -570,6 +609,113 @@ export class CoralAlembicEngine {
     }
     ctx.globalAlpha = 1;
 
+    // Swaying underwater plants (kelp blades)
+    for (const k of this.kelp) {
+      const sway1 = Math.sin(this.elapsed * 1.15 + k.phase) * 18;
+      const sway2 = Math.cos(this.elapsed * 0.9 + k.phase) * 24;
+      ctx.save();
+      ctx.strokeStyle = k.color;
+      ctx.lineWidth = k.width;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(k.x, k.baseY);
+      ctx.bezierCurveTo(
+        k.x + sway1, k.baseY - k.len * 0.35,
+        k.x - sway2 * 0.6, k.baseY - k.len * 0.7,
+        k.x + sway2, k.baseY - k.len
+      );
+      ctx.stroke();
+
+      // Bioluminescent leaf tip
+      ctx.fillStyle = k.tip;
+      ctx.shadowColor = k.tip;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(k.x + sway2, k.baseY - k.len, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Flowing ocean currents
+    for (const cur of this.currents) {
+      ctx.save();
+      ctx.strokeStyle = cur.color;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let x = 0; x <= this.width; x += 28) {
+        const y = cur.y + Math.sin(x * 0.008 + this.elapsed * cur.speed + cur.offset) * cur.amp;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Glowing coral shelves
+    for (const s of this.shelves) {
+      ctx.save();
+      const shelfGrad = ctx.createLinearGradient(0, s.y, 0, s.y + s.h);
+      shelfGrad.addColorStop(0, '#0c3048');
+      shelfGrad.addColorStop(1, '#020b15');
+      ctx.fillStyle = shelfGrad;
+      ctx.beginPath();
+      ctx.moveTo(s.x - 10, this.height + 10);
+      ctx.lineTo(s.x - 10, s.y + 18);
+      ctx.quadraticCurveTo(s.x + s.w * 0.5, s.y - 16, s.x + s.w + 10, s.y + 20);
+      ctx.lineTo(s.x + s.w + 10, this.height + 10);
+      ctx.closePath();
+      ctx.fill();
+
+      // Glowing shelf rim
+      ctx.strokeStyle = s.glow;
+      ctx.globalAlpha = 0.42;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = s.glow;
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y + 14);
+      ctx.quadraticCurveTo(s.x + s.w * 0.5, s.y - 16, s.x + s.w, s.y + 16);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Laboratory platforms on reef shelves
+    for (const pf of this.platforms) {
+      const px = pf.x - pf.w / 2;
+      ctx.save();
+      // Support struts
+      ctx.strokeStyle = 'rgba(130, 175, 195, 0.35)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(px + 20, pf.y + pf.h);
+      ctx.lineTo(px + 12, this.height);
+      ctx.moveTo(px + pf.w - 20, pf.y + pf.h);
+      ctx.lineTo(px + pf.w - 12, this.height);
+      ctx.stroke();
+
+      // Brass/glass deck
+      ctx.fillStyle = '#0e293c';
+      ctx.strokeStyle = 'rgba(255, 212, 94, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(px, pf.y, pf.w, pf.h, 6);
+      ctx.fill();
+      ctx.stroke();
+
+      // Glowing node lamps along platform
+      const pulse = 0.7 + 0.3 * Math.sin(this.elapsed * 3.2 + pf.x * 0.02);
+      ctx.fillStyle = pf.lamp;
+      ctx.shadowColor = pf.lamp;
+      ctx.shadowBlur = 14 * pulse;
+      for (let i = 0; i < 3; i++) {
+        const lx = px + 26 + i * ((pf.w - 52) / 2);
+        ctx.beginPath();
+        ctx.arc(lx, pf.y + pf.h / 2, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
     // Swaying bioluminescent coral silhouettes along seabed
     for (const c of this.corals) {
       const sway = Math.sin(this.elapsed * 1.1 + c.phase) * 12;
@@ -591,6 +737,16 @@ export class CoralAlembicEngine {
       ctx.fill();
       ctx.restore();
     }
+
+    // Subtle deep-water vignette for aquatic lighting depth
+    const vig = ctx.createRadialGradient(
+      this.width * 0.5, this.height * 0.42, Math.min(this.width, this.height) * 0.28,
+      this.width * 0.5, this.height * 0.5, Math.max(this.width, this.height) * 0.78
+    );
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(1, 6, 14, 0.48)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, this.width, this.height);
   }
 
   render() {
