@@ -16,6 +16,8 @@ const ui = {
   score: document.getElementById('hud-score'),
   level: document.getElementById('hud-level'),
   goal: document.getElementById('hud-goal'),
+  purity: document.getElementById('hud-purity'),
+  nodes: document.getElementById('hud-nodes'),
   timer: document.getElementById('hud-timer'),
   combo: document.getElementById('hud-combo'),
   health: document.getElementById('hud-health'),
@@ -65,10 +67,12 @@ const ui = {
   audioIcon: document.getElementById('audio-icon'),
 };
 
-function updateHud({ score, level, distilled, targetDistills, timer, combo, health, temp, pulse, chamber }) {
+function updateHud({ score, level, distilled, targetDistills, timer, combo, health, temp, pulse, chamber, purity, nodesText, alert }) {
   ui.score.textContent = score.toLocaleString();
   ui.level.textContent = String(level);
   ui.goal.textContent = `${distilled}/${targetDistills}`;
+  if (ui.purity) ui.purity.textContent = `${purity ?? 100}%`;
+  if (ui.nodes && nodesText) ui.nodes.textContent = nodesText;
   ui.timer.textContent = formatTime(timer);
   ui.combo.textContent = `x${combo}`;
   ui.health.style.width = `${Math.max(0, Math.min(100, health))}%`;
@@ -86,7 +90,10 @@ function updateHud({ score, level, distilled, targetDistills, timer, combo, heal
   else if (chamber.length === 1) ui.recipeHint.textContent = '2 more spores to distill';
   else ui.recipeHint.textContent = '1 more spore to distill!';
 
-  if (level === 1 && !ui.hud.classList.contains('hidden')) {
+  if (alert) {
+    ui.guideBanner.classList.remove('hidden');
+    ui.guideText.textContent = alert;
+  } else if (level === 1 && !ui.hud.classList.contains('hidden')) {
     ui.guideBanner.classList.remove('hidden');
     if (distilled === 0) {
       ui.guideText.textContent = 'Step 1: Collect 3 glowing spores or press [R] to route vapor fractions into matching flasks.';

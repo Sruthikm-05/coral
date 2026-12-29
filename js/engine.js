@@ -649,6 +649,15 @@ export class CoralAlembicEngine {
       temp: this.flaskTemp,
       pulse: this.pulseEnergy,
       chamber: this.chamber,
+      purity: this.totalCondenses > 0 ? Math.round((this.correctCondenses / this.totalCondenses) * 100) : 100,
+      nodesText: this.network.nodes.map((n) => `${n.label}${n.chargeValue > 0 ? '+' : ''}${n.chargeValue}`).join(' '),
+      alert: this.network.hasRailConflict()
+        ? '⚠ Rail Charge Conflict! Press [F]'
+        : this.flaskTemp >= 88
+          ? '🔥 CRITICAL TEMP! Boost [C]'
+          : this.flaskTemp >= 65
+            ? '⚠ High Flask Temp — Cool with [C]'
+            : '',
     });
   }
 
