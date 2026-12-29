@@ -27,6 +27,8 @@ export class CoralAlembicEngine {
     this.texts = [];
     this.bubbles = [];
     this.corals = [];
+    this.plankton = [];
+    this.jellies = [];
 
     // Game stats
     this.score = 0;
@@ -69,6 +71,24 @@ export class CoralAlembicEngine {
       hue: i % 3 === 0 ? '#0d5f78' : i % 3 === 1 ? '#293066' : '#164d63',
       glow: i % 2 === 0 ? COLORS.cyan : COLORS.magenta,
       phase: Math.random() * Math.PI * 2,
+    }));
+
+    this.plankton = Array.from({ length: 42 }, () => ({
+      x: Math.random() * this.width,
+      y: Math.random() * this.height,
+      r: 1.2 + Math.random() * 2.4,
+      speedY: 8 + Math.random() * 14,
+      phase: Math.random() * Math.PI * 2,
+      color: Math.random() < 0.5 ? COLORS.cyan : Math.random() < 0.75 ? COLORS.magenta : COLORS.gold,
+    }));
+
+    this.jellies = Array.from({ length: 4 }, (_, i) => ({
+      x: (i + 0.5) * (this.width / 4) + (Math.random() - 0.5) * 80,
+      y: this.height * (0.25 + Math.random() * 0.5),
+      scale: 0.7 + Math.random() * 0.55,
+      speed: 14 + Math.random() * 10,
+      phase: Math.random() * Math.PI * 2,
+      color: i % 2 === 0 ? COLORS.cyan : COLORS.magenta,
     }));
   }
 
@@ -126,11 +146,11 @@ export class CoralAlembicEngine {
     this.seedAmbientReef();
   }
 
-  start() {
+  start(startLevel = 1) {
     this.audio.unlock();
     this.state = 'playing';
     this.score = 0;
-    this.level = 1;
+    this.level = Math.max(1, Number(startLevel) || 1);
     this.combo = 1;
     this.comboTimer = 0;
     this.distilledCount = 0;
@@ -272,6 +292,24 @@ export class CoralAlembicEngine {
       if (b.y < -24) {
         b.y = this.height + 24;
         b.x = Math.random() * this.width;
+      }
+    }
+
+    for (const p of this.plankton) {
+      p.y -= p.speedY * dt;
+      p.x += Math.sin(this.elapsed * 0.9 + p.phase) * 12 * dt;
+      if (p.y < -12) {
+        p.y = this.height + 12;
+        p.x = Math.random() * this.width;
+      }
+    }
+
+    for (const j of this.jellies) {
+      j.y -= j.speed * dt;
+      j.x += Math.sin(this.elapsed * 0.65 + j.phase) * 18 * dt;
+      if (j.y < -90) {
+        j.y = this.height + 90;
+        j.x = 60 + Math.random() * Math.max(100, this.width - 120);
       }
     }
   }
@@ -432,6 +470,47 @@ export class CoralAlembicEngine {
       ctx.fill();
     }
     ctx.restore();
+
+    // Ambient drifting bioluminescent plankton
+    for (const p of this.plankton) {
+      const twinkle = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(this.elapsed * 2.4 + p.phase));
+      ctx.save();
+      ctx.globalAlpha = twinkle;
+      ctx.fillStyle = p.color;
+      ctx.shadowColor = p.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Gentle glowing jellyfish silhouettes
+    for (const j of this.jellies) {
+      const pulse = 1 + Math.sin(this.elapsed * 2.1 + j.phase) * 0.1;
+      ctx.save();
+      ctx.translate(j.x, j.y);
+      ctx.scale(j.scale * pulse, j.scale / pulse);
+      ctx.globalAlpha = 0.24;
+      ctx.fillStyle = j.color;
+      ctx.shadowColor = j.color;
+      ctx.shadowBlur = 22;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = j.color;
+      ctx.lineWidth = 1.6;
+      for (let t = -1; t <= 1; t++) {
+        ctx.beginPath();
+        ctx.moveTo(t * 10, 0);
+        const wave = Math.sin(this.elapsed * 2.6 + j.phase + t) * 8;
+        ctx.quadraticCurveTo(t * 12 + wave, 18, t * 8 - wave * 0.5, 42);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Ambient bubbles
     const bubbleSprite = this.assets.get('bubble');
