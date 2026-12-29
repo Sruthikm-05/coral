@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Coral Alembic — Bioluminescent Reef</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="game-canvas" aria-label="Coral Alembic game canvas"></canvas>
+
+    <!-- Top HUD -->
+    <header id="hud" class="hud hidden">
+      <div class="hud-group">
+        <div class="hud-pill">
+          <span class="label">ELIXIR</span>
+          <span id="hud-score" class="value">0</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">CYCLE</span>
+          <span id="hud-level" class="value">1</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">COMBO</span>
+          <span id="hud-combo" class="value">x1</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="chamber-wrap" title="Current Alembic Distillation Chamber">
+          <span class="label">CHAMBER</span>
+          <div id="chamber-slots" class="chamber-slots">
+            <span class="slot" data-slot="0"></span>
+            <span class="slot" data-slot="1"></span>
+            <span class="slot" data-slot="2"></span>
+          </div>
+          <span id="recipe-hint" class="recipe-hint">Fill 3 spores to distill</span>
+        </div>
+      </div>
+
+      <div class="hud-group">
+        <div class="hud-pill vitality">
+          <span class="label">VITALITY</span>
+          <div class="bar-track">
+            <div id="hud-health" class="bar-fill" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="hud-pill energy">
+          <span class="label">PULSE</span>
+          <div class="bar-track">
+            <div id="hud-pulse" class="bar-fill pulse-fill" style="width: 100%"></div>
+          </div>
+        </div>
+        <button id="btn-audio" class="icon-btn" type="button" title="Toggle Audio" aria-label="Toggle audio">
+          <span id="audio-icon">🔊</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause Game" aria-label="Pause game">
+          ⏸
+        </button>
+      </div>
+    </header>
+
+    <!-- Title Overlay -->
+    <section id="overlay-menu" class="overlay">
+      <div class="glass-card menu-card">
+        <div class="eyebrow">BIOLUMINESCENT REEF ALCHEMY</div>
+        <h1 class="title">Coral Alembic</h1>
+        <p class="subtitle">
+          Guide the living glass alembic through the midnight reef. Draw in glowing spores to distill radiant elixirs, unleash sonar pulses to clear abyssal motes, and keep the reef alive.
+        </p>
+
+        <div class="recipe-strip">
+          <div class="recipe-item">
+            <span class="orb orb-cyan"></span>
+            <span>Aqua</span>
+          </div>
+          <div class="recipe-item">
+            <span class="orb orb-magenta"></span>
+            <span>Rose</span>
+          </div>
+          <div class="recipe-item">
+            <span class="orb orb-gold"></span>
+            <span>Solar</span>
+          </div>
+          <div class="recipe-item">
+            <span class="orb orb-void"></span>
+            <span>Abyssal (Dodge / Pulse)</span>
+          </div>
+        </div>
+
+        <button id="btn-play" class="primary-btn" type="button">Begin Distillation</button>
+
+        <div class="controls-hint">
+          <span><strong>Move:</strong> Mouse / Touch / WASD / Arrows</span>
+          <span><strong>Pulse:</strong> Space / Click / Tap</span>
+          <span><strong>Pause:</strong> P or Esc</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pause Overlay -->
+    <section id="overlay-pause" class="overlay hidden">
+      <div class="glass-card">
+        <h2 class="modal-title">Tide Paused</h2>
+        <p class="subtitle">The reef awaits your return.</p>
+        <div class="btn-row">
+          <button id="btn-resume" class="primary-btn" type="button">Resume</button>
+          <button id="btn-restart-pause" class="secondary-btn" type="button">Restart</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Game Over Overlay -->
+    <section id="overlay-gameover" class="overlay hidden">
+      <div class="glass-card">
+        <div class="eyebrow">DISTILLATION COMPLETE</div>
+        <h2 class="modal-title">The Reef Rests</h2>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="label">ELIXIR</span>
+            <span id="final-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="label">BEST</span>
+            <span id="final-best" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="label">DISTILLED</span>
+            <span id="final-distilled" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="label">CYCLE</span>
+            <span id="final-level" class="stat-value">1</span>
+          </div>
+        </div>
+        <button id="btn-restart" class="primary-btn" type="button">Distill Again</button>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
