@@ -1,0 +1,267 @@
+import { COLORS } from './config.js';
+
+/**
+ * Atoll Current Alembic Network:
+ * Manages responsive node positioning, connected conduit rails,
+ * vapor channels, condensation pipes, collection flasks, and charge visualization.
+ */
+export class AlembicNetwork {
+  constructor() {
+    this.nodes = [];
+    this.rails = [];
+    this.condenser = { x: 0, y: 0, r: 24 };
+    this.vaporChannels = [];
+    this.condensationPipes = [];
+    this.flasks = [];
+    this.chargeFlow = 0;
+  }
+
+  layout(width, height, platforms = []) {
+    const cx = width * 0.5;
+    const nodeY = Math.max(150, height * 0.34);
+    const nodeOffsetX = Math.min(width * 0.31, 310);
+
+    // Two charged nodes positioned symmetrically in the reef current
+    this.nodes = [
+      { id: 'alpha', label: 'A', x: cx - nodeOffsetX, y: nodeY, r: 24, color: COLORS.cyan, charge: 1 },
+      { id: 'beta', label: 'B', x: cx + nodeOffsetX, y: nodeY, r: 24, color: COLORS.magenta, charge: 1 },
+    ];
+
+    // Central condenser junction
+    this.condenser = {
+      x: cx,
+      y: Math.max(125, height * 0.24),
+      r: 22,
+      color: COLORS.emerald,
+    };
+
+    // Connected rails linking the two nodes and feeding the condenser
+    this.rails = [
+      { from: this.nodes[0], to: this.condenser, curveY: -44, color: COLORS.cyan },
+      { from: this.nodes[1], to: this.condenser, curveY: -44, color: COLORS.magenta },
+      { from: this.nodes[0], to: this.nodes[1], curveY: 62, color: COLORS.gold },
+    ];
+
+    // Three collection flasks seated on the laboratory platforms
+    const defaultFlasks = [
+      { x: width * 0.14, y: height - 124, color: COLORS.cyan },
+      { x: width * 0.5, y: height - 74, color: COLORS.gold },
+      { x: width * 0.84, y: height - 137, color: COLORS.magenta },
+    ];
+
+    this.flasks = defaultFlasks.map((def, i) => {
+      const pf = platforms[i];
+      return {
+        id: i,
+        x: pf ? pf.x : def.x,
+        y: pf ? pf.y - 16 : def.y,
+        w: 30,
+        h: 36,
+        color: pf ? pf.lamp : def.color,
+        fill: 0,
+      };
+    });
+
+    // Vapor channels rising from the two charged nodes
+    this.vaporChannels = this.nodes.map((n) => ({
+      x: n.x,
+      startY: n.y - n.r,
+      endY: Math.max(78, n.y - 95),
+      color: n.color,
+    }));
+
+    // Condensation pipes leading from the central condenser down to each collection flask
+    this.condensationPipes = this.flasks.map((f) => ({
+      fromX: this.condenser.x,
+      fromY: this.condenser.y + this.condenser.r * 0.5,
+      toX: f.x,
+      toY: f.y - f.h * 0.5,
+      color: f.color,
+    }));
+  }
+
+  update(dt, chargeRatio, distilledCount, targetDistills) {
+    this.chargeFlow += dt * (1.2 + chargeRatio * 2.2);
+
+    this.nodes.forEach((n) => {
+      n.charge = chargeRatio;
+    });
+
+    // Fill collection flasks progressively based on distillation count
+    const perFlask = Math.max(1, targetDistills / this.flasks.length);
+    this.flasks.forEach((f, idx) => {
+      const targetFill = Math.max(0, Math.min(1, (distilledCount - idx * perFlask) / perFlask));
+      f.fill += (targetFill - f.fill) * Math.min(1, dt * 4);
+    });
+  }
+
+  draw(ctx, elapsed, tempRatio = 0.3) {
+    // 1. Condensation pipes (behind nodes & flasks)
+    for (const pipe of this.condensationPipes) {
+      const midY = (pipe.fromY + pipe.toY) * 0.45;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(130, 225, 255, 0.24)';
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pipe.fromX, pipe.fromY);
+      ctx.bezierCurveTo(pipe.fromX, midY, pipe.toX, midY, pipe.toX, pipe.toY);
+      ctx.stroke();
+
+      // Animated condensation droplet traveling down pipe
+      const t = (this.chargeFlow * 0.35 + pipe.toX * 0.002) % 1;
+      const dx = this.cubicPoint(pipe.fromX, pipe.fromX, pipe.toX, pipe.toX, t);
+      const dy = this.cubicPoint(pipe.fromY, midY, midY, pipe.toY, t);
+      ctx.fillStyle = pipe.color;
+      ctx.shadowColor = pipe.color;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(dx, dy, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 2. Vapor channels
+    for (const vc of this.vaporChannels) {
+      ctx.save();
+      const vGrad = ctx.createLinearGradient(vc.x, vc.startY, vc.x, vc.endY);
+      vGrad.addColorStop(0, vc.color);
+      vGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.strokeStyle = vGrad;
+      ctx.globalAlpha = 0.18 + tempRatio * 0.24;
+      ctx.lineWidth = 10;
+      ctx.lineCap = 'round';
+      const sway = Math.sin(elapsed * 2.2 + vc.x * 0.01) * 10;
+      ctx.beginPath();
+      ctx.moveTo(vc.x, vc.startY);
+      ctx.quadraticCurveTo(vc.x + sway, (vc.startY + vc.endY) * 0.5, vc.x - sway * 0.6, vc.endY);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 3. Connected rails with flowing charge pulses
+    for (const rail of this.rails) {
+      const mx = (rail.from.x + rail.to.x) * 0.5;
+      const my = (rail.from.y + rail.to.y) * 0.5 + rail.curveY;
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255, 212, 94, 0.34)';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(rail.from.x, rail.from.y);
+      ctx.quadraticCurveTo(mx, my, rail.to.x, rail.to.y);
+      ctx.stroke();
+
+      ctx.strokeStyle = rail.color;
+      ctx.globalAlpha = 0.25 + rail.from.charge * 0.45;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([12, 16]);
+      ctx.lineDashOffset = -this.chargeFlow * 45;
+      ctx.shadowColor = rail.color;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.moveTo(rail.from.x, rail.from.y);
+      ctx.quadraticCurveTo(mx, my, rail.to.x, rail.to.y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // 4. Central condenser junction
+    const con = this.condenser;
+    ctx.save();
+    ctx.fillStyle = '#072235';
+    ctx.strokeStyle = con.color;
+    ctx.lineWidth = 2.5;
+    ctx.shadowColor = con.color;
+    ctx.shadowBlur = 16;
+    ctx.beginPath();
+    ctx.arc(con.x, con.y, con.r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = '#ffffff';
+    ctx.globalAlpha = 0.65 + 0.3 * Math.sin(elapsed * 3.5);
+    ctx.beginPath();
+    ctx.arc(con.x, con.y, 6.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 5. Two charged nodes with charge rings
+    for (const node of this.nodes) {
+      ctx.save();
+      const pulse = 1 + Math.sin(elapsed * 3 + node.x * 0.01) * 0.08;
+
+      // Ambient halo
+      const halo = ctx.createRadialGradient(node.x, node.y, 4, node.x, node.y, node.r * 2.2);
+      halo.addColorStop(0, node.color);
+      halo.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.globalAlpha = 0.16 + node.charge * 0.28;
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.r * 2.2 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+
+      // Node glass housing
+      ctx.fillStyle = '#061c2c';
+      ctx.strokeStyle = 'rgba(234, 250, 255, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Charge visualization arc
+      ctx.strokeStyle = node.color;
+      ctx.lineWidth = 4;
+      ctx.lineCap = 'round';
+      ctx.shadowColor = node.color;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(node.x, node.y, node.r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * node.charge);
+      ctx.stroke();
+
+      // Core label
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#eafaff';
+      ctx.font = '700 13px "Inter", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(node.label, node.x, node.y);
+      ctx.restore();
+    }
+
+    // 6. Collection flasks on laboratory platforms
+    for (const f of this.flasks) {
+      ctx.save();
+      const left = f.x - f.w / 2;
+      const top = f.y - f.h / 2;
+
+      // Glass flask outline
+      ctx.fillStyle = 'rgba(8, 30, 48, 0.72)';
+      ctx.strokeStyle = 'rgba(180, 245, 255, 0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(left, top, f.w, f.h, [4, 4, 12, 12]);
+      ctx.fill();
+      ctx.stroke();
+
+      // Liquid level
+      if (f.fill > 0.01) {
+        const lh = Math.max(4, (f.h - 6) * f.fill);
+        ctx.fillStyle = f.color;
+        ctx.shadowColor = f.color;
+        ctx.shadowBlur = 14;
+        ctx.beginPath();
+        ctx.roundRect(left + 3, top + f.h - lh - 3, f.w - 6, lh, [2, 2, 9, 9]);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  cubicPoint(p0, p1, p2, p3, t) {
+    const u = 1 - t;
+    return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+  }
+}

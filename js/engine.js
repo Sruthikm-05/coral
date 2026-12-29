@@ -1,5 +1,6 @@
 import { COLORS, GAME_CONFIG, GAME_STATES, LEVEL_META, SPORE_META, SPORE_TYPES, evaluateDistillation } from './config.js';
 import { AbyssalMote, FloatingText, Particle, PlayerAlembic, Shockwave, Spore } from './entities.js';
+import { AlembicNetwork } from './network.js';
 
 export class CoralAlembicEngine {
   constructor(canvas, assets, audio, callbacks) {
@@ -33,6 +34,7 @@ export class CoralAlembicEngine {
     this.kelp = [];
     this.currents = [];
     this.platforms = [];
+    this.network = new AlembicNetwork();
 
     // Game stats
     this.score = 0;
@@ -129,6 +131,8 @@ export class CoralAlembicEngine {
       offset: Math.random() * Math.PI * 2,
       color: i % 2 === 0 ? 'rgba(59, 245, 255, 0.09)' : 'rgba(78, 255, 176, 0.07)',
     }));
+
+    this.network.layout(this.width, this.height, this.platforms);
   }
 
   bindEvents() {
@@ -386,6 +390,9 @@ export class CoralAlembicEngine {
         j.x = 60 + Math.random() * Math.max(100, this.width - 120);
       }
     }
+
+    const chargeRatio = this.pulseEnergy / GAME_CONFIG.maxPulse;
+    this.network.update(dt, chargeRatio, this.distilledCount, this.targetDistills);
   }
 
   update(dt) {
@@ -759,6 +766,8 @@ export class CoralAlembicEngine {
     }
 
     this.renderBackground(ctx);
+    const tempRatio = (this.flaskTemp - GAME_CONFIG.baseTemp) / (GAME_CONFIG.maxTemp - GAME_CONFIG.baseTemp);
+    this.network.draw(ctx, this.elapsed, Math.max(0, Math.min(1, tempRatio)));
 
     for (const s of this.shockwaves) s.draw(ctx);
     for (const sp of this.spores) sp.draw(ctx, this.assets);
