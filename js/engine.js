@@ -443,11 +443,21 @@ export class CoralAlembicEngine {
         const reward = 60 * this.combo;
         this.score += reward;
         this.pulseEnergy = Math.min(GAME_CONFIG.maxPulse, this.pulseEnergy + 8);
+        this.flaskTemp = Math.max(GAME_CONFIG.baseTemp, this.flaskTemp - 4);
         this.audio.collect(1);
         this.spawnBurst(flask.x, flask.y - 12, color, 8);
         this.texts.push(new FloatingText(flask.x, flask.y - 34, `+${reward} ${SPORE_META[type].label} Condensed`, color));
       } else {
-        this.texts.push(new FloatingText(flask.x, flask.y - 30, 'Mismatch', 'rgba(234,250,255,0.55)'));
+        this.flaskTemp = Math.min(GAME_CONFIG.maxTemp, this.flaskTemp + 14);
+        this.shakeTime = 0.14;
+        this.audio.hit();
+        this.spawnBurst(flask.x, flask.y - 12, '#ff4d6d', 8);
+        this.texts.push(new FloatingText(flask.x, flask.y - 30, 'Mismatch! +14° Temp', '#ff6b8b'));
+        if (this.flaskTemp >= GAME_CONFIG.maxTemp) {
+          this.texts.push(new FloatingText(this.player.x, this.player.y - 44, 'OVERHEAT FAILURE!', '#ff2a5f'));
+          this.emitHud();
+          this.gameOver();
+        }
       }
     });
   }
@@ -478,6 +488,10 @@ export class CoralAlembicEngine {
     this.pulseEnergy = Math.min(GAME_CONFIG.maxPulse, this.pulseEnergy + GAME_CONFIG.pulseRegenPerSec * dt);
     const coolRate = this.network.condensingBoost ? GAME_CONFIG.tempCoolPerSec * 2.2 : GAME_CONFIG.tempCoolPerSec;
     this.flaskTemp = Math.max(GAME_CONFIG.baseTemp, this.flaskTemp - coolRate * dt);
+    if (this.flaskTemp >= GAME_CONFIG.maxTemp) {
+      this.emitHud();
+      this.gameOver();
+    }
 
     // Combo decay
     if (this.comboTimer > 0) {

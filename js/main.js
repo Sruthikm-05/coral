@@ -71,6 +71,8 @@ function updateHud({ score, level, distilled, targetDistills, timer, combo, heal
   ui.combo.textContent = `x${combo}`;
   ui.health.style.width = `${Math.max(0, Math.min(100, health))}%`;
   ui.temp.style.width = `${Math.max(0, Math.min(100, temp))}%`;
+  ui.temp.classList.toggle('warning', temp >= 65 && temp < 88);
+  ui.temp.classList.toggle('critical', temp >= 88);
   ui.pulse.style.width = `${Math.max(0, Math.min(100, pulse))}%`;
 
   ui.slots.forEach((slotEl, idx) => {
