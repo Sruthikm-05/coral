@@ -1,21 +1,25 @@
 import { AssetManager } from './assets.js';
 import { SoundSynth } from './audio.js';
+import { GAME_STATES, LEVEL_META } from './config.js';
 import { CoralAlembicEngine } from './engine.js';
 
-const LEVEL_NAMES = {
-  1: 'Cycle 1 — Sunlit Shallows',
-  2: 'Cycle 2 — Biolume Trench',
-  3: 'Cycle 3 — Prism Caldera',
-  4: 'Cycle 4 — Abyssal Sanctum',
-};
+function formatTime(seconds) {
+  const s = Math.max(0, Math.floor(seconds));
+  const mins = String(Math.floor(s / 60)).padStart(2, '0');
+  const secs = String(s % 60).padStart(2, '0');
+  return `${mins}:${secs}`;
+}
 
 const ui = {
   canvas: document.getElementById('game-canvas'),
   hud: document.getElementById('hud'),
   score: document.getElementById('hud-score'),
   level: document.getElementById('hud-level'),
+  goal: document.getElementById('hud-goal'),
+  timer: document.getElementById('hud-timer'),
   combo: document.getElementById('hud-combo'),
   health: document.getElementById('hud-health'),
+  temp: document.getElementById('hud-temp'),
   pulse: document.getElementById('hud-pulse'),
   slots: Array.from(document.querySelectorAll('#chamber-slots .slot')),
   recipeHint: document.getElementById('recipe-hint'),
@@ -23,7 +27,16 @@ const ui = {
   overlayLevels: document.getElementById('overlay-levels'),
   overlayInstructions: document.getElementById('overlay-instructions'),
   overlayPause: document.getElementById('overlay-pause'),
+  overlayLevelComplete: document.getElementById('overlay-level-complete'),
   overlayGameover: document.getElementById('overlay-gameover'),
+  lcSubtitle: document.getElementById('lc-subtitle'),
+  lcScore: document.getElementById('lc-score'),
+  lcTime: document.getElementById('lc-time'),
+  lcTemp: document.getElementById('lc-temp'),
+  lcCharge: document.getElementById('lc-charge'),
+  btnNextLevel: document.getElementById('btn-next-level'),
+  btnRestartLc: document.getElementById('btn-restart-lc'),
+  btnMenuLc: document.getElementById('btn-menu-lc'),
   finalScore: document.getElementById('final-score'),
   finalBest: document.getElementById('final-best'),
   finalDistilled: document.getElementById('final-distilled'),
@@ -50,11 +63,14 @@ const ui = {
   audioIcon: document.getElementById('audio-icon'),
 };
 
-function updateHud({ score, level, combo, health, pulse, chamber }) {
+function updateHud({ score, level, distilled, targetDistills, timer, combo, health, temp, pulse, chamber }) {
   ui.score.textContent = score.toLocaleString();
   ui.level.textContent = String(level);
+  ui.goal.textContent = `${distilled}/${targetDistills}`;
+  ui.timer.textContent = formatTime(timer);
   ui.combo.textContent = `x${combo}`;
   ui.health.style.width = `${Math.max(0, Math.min(100, health))}%`;
+  ui.temp.style.width = `${Math.max(0, Math.min(100, temp))}%`;
   ui.pulse.style.width = `${Math.max(0, Math.min(100, pulse))}%`;
 
   ui.slots.forEach((slotEl, idx) => {
@@ -68,14 +84,13 @@ function updateHud({ score, level, combo, health, pulse, chamber }) {
 }
 
 function updateOverlays(state) {
-  ui.hud.classList.toggle('hidden', state === 'menu');
-  ui.overlayMenu.classList.toggle('hidden', state !== 'menu');
-  if (state !== 'menu') {
-    ui.overlayLevels.classList.add('hidden');
-    ui.overlayInstructions.classList.add('hidden');
-  }
-  ui.overlayPause.classList.toggle('hidden', state !== 'paused');
-  ui.overlayGameover.classList.toggle('hidden', state !== 'gameover');
+  ui.hud.classList.toggle('hidden', state === GAME_STATES.MENU || state === GAME_STATES.LEVEL_SELECT);
+  ui.overlayMenu.classList.toggle('hidden', state !== GAME_STATES.MENU);
+  ui.overlayLevels.classList.toggle('hidden', state !== GAME_STATES.LEVEL_SELECT);
+  ui.overlayInstructions.classList.add('hidden');
+  ui.overlayPause.classList.toggle('hidden', state !== GAME_STATES.PAUSED);
+  ui.overlayLevelComplete.classList.toggle('hidden', state !== GAME_STATES.LEVEL_COMPLETE);
+  ui.overlayGameover.classList.toggle('hidden', state !== GAME_STATES.GAME_OVER);
 }
 
 function syncAudioUi(enabled) {
@@ -105,6 +120,13 @@ async function bootstrap() {
   const engine = new CoralAlembicEngine(ui.canvas, assets, audio, {
     onHudUpdate: updateHud,
     onStateChange: updateOverlays,
+    onLevelComplete: ({ level, levelName, score, time, temp, charge }) => {
+      ui.lcSubtitle.textContent = `Level ${level}: ${levelName} stabilized.`;
+      ui.lcScore.textContent = score.toLocaleString();
+      ui.lcTime.textContent = formatTime(time);
+      ui.lcTemp.textContent = `${temp}°`;
+      ui.lcCharge.textContent = `${charge}%`;
+    },
     onGameOver: ({ score, best, distilled, level }) => {
       ui.finalScore.textContent = score.toLocaleString();
       ui.finalBest.textContent = best.toLocaleString();
@@ -113,23 +135,20 @@ async function bootstrap() {
     },
   });
 
-  // Main menu actions
+  // Main menu & state transitions
   ui.btnPlay.addEventListener('click', () => engine.start(selectedLevel));
-  ui.btnLevels.addEventListener('click', () => {
-    ui.overlayMenu.classList.add('hidden');
-    ui.overlayLevels.classList.remove('hidden');
-  });
-  ui.btnLevelsBack.addEventListener('click', () => {
-    ui.overlayLevels.classList.add('hidden');
-    ui.overlayMenu.classList.remove('hidden');
-  });
+  ui.btnLevels.addEventListener('click', () => engine.setState(GAME_STATES.LEVEL_SELECT));
+  ui.btnLevelsBack.addEventListener('click', () => engine.setState(GAME_STATES.MENU));
   ui.btnStartSelected.addEventListener('click', () => engine.start(selectedLevel));
 
   ui.levelCards.forEach((card) => {
     card.addEventListener('click', () => {
       selectedLevel = Number(card.dataset.level) || 1;
       ui.levelCards.forEach((c) => c.classList.toggle('selected', c === card));
-      ui.selectedLevelLabel.textContent = LEVEL_NAMES[selectedLevel] || `Cycle ${selectedLevel}`;
+      const meta = LEVEL_META[selectedLevel];
+      ui.selectedLevelLabel.textContent = meta
+        ? `Cycle ${selectedLevel} — ${meta.name}`
+        : `Cycle ${selectedLevel}`;
     });
   });
 
@@ -139,7 +158,7 @@ async function bootstrap() {
   });
   ui.btnInstructionsBack.addEventListener('click', () => {
     ui.overlayInstructions.classList.add('hidden');
-    ui.overlayMenu.classList.remove('hidden');
+    engine.setState(GAME_STATES.MENU);
   });
 
   const handleAudioToggle = () => {
@@ -163,11 +182,14 @@ async function bootstrap() {
   });
   document.addEventListener('fullscreenchange', syncFullscreenUi);
 
-  // In-game controls
+  // In-game, level complete & restart utilities
   ui.btnPause.addEventListener('click', () => engine.pause());
   ui.btnResume.addEventListener('click', () => engine.resume());
-  ui.btnRestartPause.addEventListener('click', () => engine.start(selectedLevel));
-  ui.btnRestart.addEventListener('click', () => engine.start(selectedLevel));
+  ui.btnRestartPause.addEventListener('click', () => engine.restartLevel());
+  ui.btnRestartLc.addEventListener('click', () => engine.restartLevel());
+  ui.btnNextLevel.addEventListener('click', () => engine.nextLevel());
+  ui.btnMenuLc.addEventListener('click', () => engine.setState(GAME_STATES.MENU));
+  ui.btnRestart.addEventListener('click', () => engine.restartLevel());
 
   syncAudioUi(audio.enabled);
   syncFullscreenUi();

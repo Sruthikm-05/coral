@@ -18,8 +18,16 @@
           <span id="hud-score" class="value">0</span>
         </div>
         <div class="hud-pill">
-          <span class="label">CYCLE</span>
+          <span class="label">LEVEL</span>
           <span id="hud-level" class="value">1</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">GOAL</span>
+          <span id="hud-goal" class="value">0/3</span>
+        </div>
+        <div class="hud-pill">
+          <span class="label">TIMER</span>
+          <span id="hud-timer" class="value">00:00</span>
         </div>
         <div class="hud-pill">
           <span class="label">COMBO</span>
@@ -46,8 +54,14 @@
             <div id="hud-health" class="bar-fill" style="width: 100%"></div>
           </div>
         </div>
+        <div class="hud-pill temp">
+          <span class="label">FLASK TEMP</span>
+          <div class="bar-track">
+            <div id="hud-temp" class="bar-fill temp-fill" style="width: 28%"></div>
+          </div>
+        </div>
         <div class="hud-pill energy">
-          <span class="label">PULSE</span>
+          <span class="label">NODE CHARGE</span>
           <div class="bar-track">
             <div id="hud-pulse" class="bar-fill pulse-fill" style="width: 100%"></div>
           </div>
@@ -187,6 +201,38 @@
         <div class="btn-row">
           <button id="btn-resume" class="primary-btn" type="button">Resume</button>
           <button id="btn-restart-pause" class="secondary-btn" type="button">Restart</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Level Complete Overlay -->
+    <section id="overlay-level-complete" class="overlay hidden">
+      <div class="glass-card">
+        <div class="eyebrow">DISTILLATION TARGET REACHED</div>
+        <h2 class="modal-title">Level Complete!</h2>
+        <p id="lc-subtitle" class="subtitle">Sunlit Shallows stabilized.</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <span class="label">SCORE</span>
+            <span id="lc-score" class="stat-value">0</span>
+          </div>
+          <div class="stat-box">
+            <span class="label">TIME</span>
+            <span id="lc-time" class="stat-value">00:00</span>
+          </div>
+          <div class="stat-box">
+            <span class="label">FLASK TEMP</span>
+            <span id="lc-temp" class="stat-value">28°</span>
+          </div>
+          <div class="stat-box">
+            <span class="label">NODE CHARGE</span>
+            <span id="lc-charge" class="stat-value">100%</span>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-next-level" class="primary-btn glow-btn" type="button">Next Level</button>
+          <button id="btn-restart-lc" class="secondary-btn" type="button">Restart</button>
+          <button id="btn-menu-lc" class="secondary-btn" type="button">Menu</button>
         </div>
       </div>
     </section>

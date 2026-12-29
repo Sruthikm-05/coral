@@ -19,9 +19,30 @@ export const SPORE_META = {
   gold: { label: 'Solar', color: COLORS.gold, glow: 'rgba(255, 212, 94, 0.75)', points: 35 },
 };
 
+export const GAME_STATES = Object.freeze({
+  MENU: 'menu',
+  LEVEL_SELECT: 'level_select',
+  PLAYING: 'playing',
+  PAUSED: 'paused',
+  LEVEL_COMPLETE: 'level_complete',
+  GAME_OVER: 'gameover',
+});
+
+export const LEVEL_META = {
+  1: { name: 'Sunlit Shallows', targetDistills: 3, timeLimit: 90 },
+  2: { name: 'Biolume Trench', targetDistills: 4, timeLimit: 100 },
+  3: { name: 'Prism Caldera', targetDistills: 5, timeLimit: 110 },
+  4: { name: 'Abyssal Sanctum', targetDistills: 6, timeLimit: 120 },
+};
+
 export const GAME_CONFIG = {
   maxHealth: 100,
   maxPulse: 100,
+  maxTemp: 100,
+  baseTemp: 28,
+  tempCoolPerSec: 4.5,
+  tempGainPerSpore: 9,
+  tempGainPerDistill: 14,
   pulseCost: 35,
   pulseRegenPerSec: 18,
   pulseRadius: 190,

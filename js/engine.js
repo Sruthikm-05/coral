@@ -1,4 +1,4 @@
-import { COLORS, GAME_CONFIG, SPORE_META, SPORE_TYPES, evaluateDistillation } from './config.js';
+import { COLORS, GAME_CONFIG, GAME_STATES, LEVEL_META, SPORE_META, SPORE_TYPES, evaluateDistillation } from './config.js';
 import { AbyssalMote, FloatingText, Particle, PlayerAlembic, Shockwave, Spore } from './entities.js';
 
 export class CoralAlembicEngine {
@@ -13,7 +13,7 @@ export class CoralAlembicEngine {
     this.height = window.innerHeight;
     this.dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    this.state = 'menu'; // 'menu' | 'playing' | 'paused' | 'gameover'
+    this.state = GAME_STATES.MENU;
     this.rafId = null;
     this.lastTime = 0;
     this.elapsed = 0;
@@ -146,16 +146,28 @@ export class CoralAlembicEngine {
     this.seedAmbientReef();
   }
 
+  setState(nextState) {
+    if (!Object.values(GAME_STATES).includes(nextState)) return;
+    this.state = nextState;
+    if (nextState === GAME_STATES.PLAYING) {
+      this.lastTime = performance.now();
+    }
+    this.callbacks.onStateChange?.(this.state);
+  }
+
   start(startLevel = 1) {
     this.audio.unlock();
-    this.state = 'playing';
     this.score = 0;
     this.level = Math.max(1, Number(startLevel) || 1);
+    const meta = LEVEL_META[this.level] || { name: `Cycle ${this.level}`, targetDistills: 3 + this.level };
+    this.targetDistills = meta.targetDistills;
     this.combo = 1;
     this.comboTimer = 0;
     this.distilledCount = 0;
     this.health = GAME_CONFIG.maxHealth;
     this.pulseEnergy = GAME_CONFIG.maxPulse;
+    this.flaskTemp = GAME_CONFIG.baseTemp;
+    this.levelTimer = 0;
     this.chamber = [];
     this.spores = [];
     this.motes = [];
@@ -175,24 +187,47 @@ export class CoralAlembicEngine {
     }
 
     this.emitHud();
-    this.callbacks.onStateChange?.(this.state);
+    this.setState(GAME_STATES.PLAYING);
+  }
+
+  restartLevel() {
+    this.start(this.level);
+  }
+
+  nextLevel() {
+    const next = Math.min(4, this.level + 1);
+    this.start(next);
   }
 
   pause() {
-    if (this.state !== 'playing') return;
-    this.state = 'paused';
-    this.callbacks.onStateChange?.(this.state);
+    if (this.state !== GAME_STATES.PLAYING) return;
+    this.setState(GAME_STATES.PAUSED);
   }
 
   resume() {
-    if (this.state !== 'paused') return;
-    this.state = 'playing';
-    this.lastTime = performance.now();
-    this.callbacks.onStateChange?.(this.state);
+    if (this.state !== GAME_STATES.PAUSED) return;
+    this.setState(GAME_STATES.PLAYING);
+  }
+
+  levelComplete() {
+    if (this.score > this.bestScore) {
+      this.bestScore = this.score;
+      localStorage.setItem(GAME_CONFIG.storageKey, String(this.bestScore));
+    }
+    this.audio.distill();
+    const meta = LEVEL_META[this.level] || { name: `Cycle ${this.level}` };
+    this.callbacks.onLevelComplete?.({
+      level: this.level,
+      levelName: meta.name,
+      score: this.score,
+      time: this.levelTimer,
+      temp: Math.round(this.flaskTemp),
+      charge: Math.round(this.pulseEnergy),
+    });
+    this.setState(GAME_STATES.LEVEL_COMPLETE);
   }
 
   gameOver() {
-    this.state = 'gameover';
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
       localStorage.setItem(GAME_CONFIG.storageKey, String(this.bestScore));
@@ -203,7 +238,7 @@ export class CoralAlembicEngine {
       distilled: this.distilledCount,
       level: this.level,
     });
-    this.callbacks.onStateChange?.(this.state);
+    this.setState(GAME_STATES.GAME_OVER);
   }
 
   triggerPulse() {
@@ -335,8 +370,10 @@ export class CoralAlembicEngine {
 
     this.player.update(dt, this.pointer.x, this.pointer.y, GAME_CONFIG.playerSpeed, this.width, this.height);
 
-    // Pulse energy regeneration
+    // Pulse energy regeneration & timer/temperature update
+    this.levelTimer += dt;
     this.pulseEnergy = Math.min(GAME_CONFIG.maxPulse, this.pulseEnergy + GAME_CONFIG.pulseRegenPerSec * dt);
+    this.flaskTemp = Math.max(GAME_CONFIG.baseTemp, this.flaskTemp - GAME_CONFIG.tempCoolPerSec * dt);
 
     // Combo decay
     if (this.comboTimer > 0) {
@@ -392,6 +429,8 @@ export class CoralAlembicEngine {
   collectSpore(spore) {
     const meta = SPORE_META[spore.type];
     this.score += meta.points * this.combo;
+    this.flaskTemp = Math.min(GAME_CONFIG.maxTemp, this.flaskTemp + GAME_CONFIG.tempGainPerSpore);
+    this.pulseEnergy = Math.min(GAME_CONFIG.maxPulse, this.pulseEnergy + 6);
     this.audio.collect(this.chamber.length);
     this.spawnBurst(spore.x, spore.y, meta.color, 9);
     this.chamber.push(spore.type);
@@ -405,13 +444,18 @@ export class CoralAlembicEngine {
       this.score += elixir.bonus * this.combo;
       this.health = Math.min(GAME_CONFIG.maxHealth, this.health + elixir.heal);
       this.pulseEnergy = Math.min(GAME_CONFIG.maxPulse, this.pulseEnergy + elixir.pulse);
-      this.level = 1 + Math.floor(this.distilledCount / 4);
+      this.flaskTemp = Math.min(GAME_CONFIG.maxTemp, this.flaskTemp + GAME_CONFIG.tempGainPerDistill);
       this.player.flashTimer = 0.4;
 
       this.audio.distill();
       this.shockwaves.push(new Shockwave(this.player.x, this.player.y, 130, elixir.color));
       this.spawnBurst(this.player.x, this.player.y, elixir.color, 20);
       this.texts.push(new FloatingText(this.player.x, this.player.y - 38, `${elixir.name}! +${elixir.bonus * this.combo}`, elixir.color));
+
+      if (this.distilledCount >= this.targetDistills) {
+        this.emitHud();
+        this.levelComplete();
+      }
     }
   }
 
@@ -435,8 +479,12 @@ export class CoralAlembicEngine {
     this.callbacks.onHudUpdate?.({
       score: this.score,
       level: this.level,
+      distilled: this.distilledCount,
+      targetDistills: this.targetDistills,
+      timer: this.levelTimer,
       combo: this.combo,
       health: this.health,
+      temp: this.flaskTemp,
       pulse: this.pulseEnergy,
       chamber: this.chamber,
     });
