@@ -152,6 +152,20 @@ export class CoralAlembicEngine {
       this.pointer.y = e.clientY - rect.top;
       this.pointer.active = true;
       if (this.state === 'playing') {
+        const hit = this.network.selectNodeAt(this.pointer.x, this.pointer.y);
+        if (hit?.type === 'node') {
+          this.audio.collect(0);
+          this.spawnBurst(hit.target.x, hit.target.y, hit.target.color, 10);
+          this.texts.push(new FloatingText(hit.target.x, hit.target.y - 34, `Node ${hit.target.label} Selected`, hit.target.color));
+          return;
+        }
+        if (hit?.type === 'condenser') {
+          this.audio.collect(2);
+          const msg = hit.boost ? 'Condensation: BOOST' : 'Condensation: Normal';
+          this.spawnBurst(this.network.condenser.x, this.network.condenser.y, COLORS.emerald, 10);
+          this.texts.push(new FloatingText(this.network.condenser.x, this.network.condenser.y - 32, msg, COLORS.emerald));
+          return;
+        }
         this.triggerPulse();
       }
     });
@@ -169,6 +183,23 @@ export class CoralAlembicEngine {
       } else if (k === ' ' && this.state === 'playing') {
         this.audio.unlock();
         this.triggerPulse();
+      } else if ((k === 'q' || k === 'e' || k === 'tab') && this.state === 'playing') {
+        e.preventDefault();
+        const node = this.network.cycleNode();
+        if (node) {
+          this.audio.collect(0);
+          this.texts.push(new FloatingText(node.x, node.y - 34, `Node ${node.label} Selected`, node.color));
+        }
+      } else if (k === 'r' && this.state === 'playing') {
+        const dir = this.network.cycleCurrentDirection();
+        this.audio.collect(1);
+        const label = dir === 'both' ? 'Current: Balanced' : dir === 'left' ? 'Current: ← Left' : 'Current: Right →';
+        this.texts.push(new FloatingText(this.network.condenser.x, this.network.condenser.y - 36, label, COLORS.cyan));
+      } else if (k === 'c' && this.state === 'playing') {
+        const boost = this.network.toggleCondensation();
+        this.audio.collect(2);
+        const msg = boost ? 'Condensation: BOOST' : 'Condensation: Normal';
+        this.texts.push(new FloatingText(this.network.condenser.x, this.network.condenser.y - 36, msg, COLORS.emerald));
       }
     });
 
@@ -419,7 +450,8 @@ export class CoralAlembicEngine {
     // Pulse energy regeneration & timer/temperature update
     this.levelTimer += dt;
     this.pulseEnergy = Math.min(GAME_CONFIG.maxPulse, this.pulseEnergy + GAME_CONFIG.pulseRegenPerSec * dt);
-    this.flaskTemp = Math.max(GAME_CONFIG.baseTemp, this.flaskTemp - GAME_CONFIG.tempCoolPerSec * dt);
+    const coolRate = this.network.condensingBoost ? GAME_CONFIG.tempCoolPerSec * 2.2 : GAME_CONFIG.tempCoolPerSec;
+    this.flaskTemp = Math.max(GAME_CONFIG.baseTemp, this.flaskTemp - coolRate * dt);
 
     // Combo decay
     if (this.comboTimer > 0) {

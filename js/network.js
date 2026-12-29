@@ -14,6 +14,45 @@ export class AlembicNetwork {
     this.condensationPipes = [];
     this.flasks = [];
     this.chargeFlow = 0;
+    this.selectedNodeIndex = 0;
+    this.currentDir = 'both'; // 'both' | 'left' | 'right'
+    this.condensingBoost = false;
+  }
+
+  getSelectedNode() {
+    return this.nodes[this.selectedNodeIndex] || null;
+  }
+
+  selectNodeAt(x, y) {
+    for (let i = 0; i < this.nodes.length; i++) {
+      const n = this.nodes[i];
+      if (Math.hypot(x - n.x, y - n.y) <= n.r + 16) {
+        this.selectedNodeIndex = i;
+        return { type: 'node', target: n };
+      }
+    }
+    if (Math.hypot(x - this.condenser.x, y - this.condenser.y) <= this.condenser.r + 18) {
+      this.condensingBoost = !this.condensingBoost;
+      return { type: 'condenser', boost: this.condensingBoost };
+    }
+    return null;
+  }
+
+  cycleNode() {
+    if (this.nodes.length === 0) return null;
+    this.selectedNodeIndex = (this.selectedNodeIndex + 1) % this.nodes.length;
+    return this.nodes[this.selectedNodeIndex];
+  }
+
+  cycleCurrentDirection() {
+    const order = ['both', 'left', 'right'];
+    this.currentDir = order[(order.indexOf(this.currentDir) + 1) % order.length];
+    return this.currentDir;
+  }
+
+  toggleCondensation() {
+    this.condensingBoost = !this.condensingBoost;
+    return this.condensingBoost;
   }
 
   layout(width, height, platforms = []) {
@@ -81,7 +120,8 @@ export class AlembicNetwork {
   }
 
   update(dt, chargeRatio, distilledCount, targetDistills) {
-    this.chargeFlow += dt * (1.2 + chargeRatio * 2.2);
+    const boostMult = this.condensingBoost ? 1.85 : 1;
+    this.chargeFlow += dt * (1.2 + chargeRatio * 2.2) * boostMult;
 
     this.nodes.forEach((n) => {
       n.charge = chargeRatio;
@@ -187,9 +227,22 @@ export class AlembicNetwork {
     ctx.restore();
 
     // 5. Two charged nodes with charge rings
-    for (const node of this.nodes) {
+    for (let i = 0; i < this.nodes.length; i++) {
+      const node = this.nodes[i];
+      const isSelected = i === this.selectedNodeIndex;
       ctx.save();
       const pulse = 1 + Math.sin(elapsed * 3 + node.x * 0.01) * 0.08;
+
+      if (isSelected) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([6, 6]);
+        ctx.lineDashOffset = -elapsed * 24;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, node.r + 14, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
 
       // Ambient halo
       const halo = ctx.createRadialGradient(node.x, node.y, 4, node.x, node.y, node.r * 2.2);
