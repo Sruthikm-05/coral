@@ -200,6 +200,20 @@ export class CoralAlembicEngine {
         this.audio.collect(2);
         const msg = boost ? 'Condensation: BOOST' : 'Condensation: Normal';
         this.texts.push(new FloatingText(this.network.condenser.x, this.network.condenser.y - 36, msg, COLORS.emerald));
+      } else if (k === 'f' && this.state === 'playing') {
+        const res = this.network.cycleSelectedCharge();
+        if (res) {
+          const sign = res.node.chargeValue > 0 ? `+${res.node.chargeValue}` : `${res.node.chargeValue}`;
+          if (res.conflict) {
+            this.audio.hit();
+            this.shakeTime = 0.16;
+            this.texts.push(new FloatingText(res.node.x, res.node.y - 36, `⚠ Conflict! Both ${sign}`, '#ff6b8b'));
+          } else {
+            this.audio.collect(1);
+            this.spawnBurst(res.node.x, res.node.y, res.node.color, 10);
+            this.texts.push(new FloatingText(res.node.x, res.node.y - 36, `Node ${res.node.label}: ${sign}`, res.node.color));
+          }
+        }
       }
     });
 

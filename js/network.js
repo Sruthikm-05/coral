@@ -55,6 +55,23 @@ export class AlembicNetwork {
     return this.condensingBoost;
   }
 
+  cycleSelectedCharge() {
+    const node = this.getSelectedNode();
+    if (!node) return null;
+    const values = [2, 1, 0, -1, -2];
+    const nextIdx = (values.indexOf(node.chargeValue) + 1) % values.length;
+    node.chargeValue = values[nextIdx];
+    node.color = node.chargeValue > 0 ? COLORS.cyan : node.chargeValue < 0 ? COLORS.magenta : COLORS.gold;
+    return { node, conflict: this.hasRailConflict() };
+  }
+
+  hasRailConflict() {
+    if (this.nodes.length < 2) return false;
+    const a = this.nodes[0].chargeValue;
+    const b = this.nodes[1].chargeValue;
+    return a !== 0 && a === b;
+  }
+
   layout(width, height, platforms = []) {
     const cx = width * 0.5;
     const nodeY = Math.max(150, height * 0.34);
@@ -62,8 +79,8 @@ export class AlembicNetwork {
 
     // Two charged nodes positioned symmetrically in the reef current
     this.nodes = [
-      { id: 'alpha', label: 'A', x: cx - nodeOffsetX, y: nodeY, r: 24, color: COLORS.cyan, charge: 1 },
-      { id: 'beta', label: 'B', x: cx + nodeOffsetX, y: nodeY, r: 24, color: COLORS.magenta, charge: 1 },
+      { id: 'alpha', label: 'A', x: cx - nodeOffsetX, y: nodeY, r: 24, color: COLORS.cyan, charge: 1, chargeValue: 1 },
+      { id: 'beta', label: 'B', x: cx + nodeOffsetX, y: nodeY, r: 24, color: COLORS.magenta, charge: 1, chargeValue: -1 },
     ];
 
     // Central condenser junction
@@ -179,31 +196,46 @@ export class AlembicNetwork {
       ctx.restore();
     }
 
-    // 3. Connected rails with flowing charge pulses
-    for (const rail of this.rails) {
+    // 3. Connected rails with flowing charge pulses & conflict warning
+    const conflict = this.hasRailConflict();
+    for (let i = 0; i < this.rails.length; i++) {
+      const rail = this.rails[i];
+      const isSharedRail = i === 2;
+      const isWarning = isSharedRail && conflict;
       const mx = (rail.from.x + rail.to.x) * 0.5;
       const my = (rail.from.y + rail.to.y) * 0.5 + rail.curveY;
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 212, 94, 0.34)';
-      ctx.lineWidth = 5;
+      ctx.strokeStyle = isWarning ? 'rgba(255, 65, 95, 0.85)' : 'rgba(255, 212, 94, 0.34)';
+      ctx.lineWidth = isWarning ? 7 : 5;
       ctx.beginPath();
       ctx.moveTo(rail.from.x, rail.from.y);
       ctx.quadraticCurveTo(mx, my, rail.to.x, rail.to.y);
       ctx.stroke();
 
-      ctx.strokeStyle = rail.color;
-      ctx.globalAlpha = 0.25 + rail.from.charge * 0.45;
+      ctx.strokeStyle = isWarning ? '#ff4d6d' : rail.color;
+      ctx.globalAlpha = isWarning ? (0.6 + 0.4 * Math.sin(elapsed * 14)) : (0.25 + rail.from.charge * 0.45);
       ctx.lineWidth = 2;
       ctx.setLineDash([12, 16]);
-      ctx.lineDashOffset = -this.chargeFlow * 45;
-      ctx.shadowColor = rail.color;
-      ctx.shadowBlur = 10;
+      ctx.lineDashOffset = -this.chargeFlow * (isWarning ? 90 : 45);
+      ctx.shadowColor = isWarning ? '#ff4d6d' : rail.color;
+      ctx.shadowBlur = isWarning ? 20 : 10;
       ctx.beginPath();
       ctx.moveTo(rail.from.x, rail.from.y);
       ctx.quadraticCurveTo(mx, my, rail.to.x, rail.to.y);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
+
+      if (isWarning) {
+        ctx.save();
+        ctx.font = '800 13px "Inter", system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ff6b8b';
+        ctx.shadowColor = '#ff2a5f';
+        ctx.shadowBlur = 14;
+        ctx.fillText('⚠ CHARGE CONFLICT — PRESS F TO BALANCE', mx, my + 24);
+        ctx.restore();
+      }
     }
 
     // 4. Central condenser junction
@@ -274,13 +306,14 @@ export class AlembicNetwork {
       ctx.arc(node.x, node.y, node.r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * node.charge);
       ctx.stroke();
 
-      // Core label
+      // Core label + dynamic charge value
       ctx.shadowBlur = 0;
       ctx.fillStyle = '#eafaff';
-      ctx.font = '700 13px "Inter", system-ui, sans-serif';
+      ctx.font = '700 12px "Inter", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(node.label, node.x, node.y);
+      const sign = node.chargeValue > 0 ? `+${node.chargeValue}` : `${node.chargeValue}`;
+      ctx.fillText(`${node.label} ${sign}`, node.x, node.y);
       ctx.restore();
     }
 
