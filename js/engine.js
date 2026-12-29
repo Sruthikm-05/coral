@@ -256,6 +256,8 @@ export class CoralAlembicEngine {
     this.pulseEnergy = GAME_CONFIG.maxPulse;
     this.flaskTemp = GAME_CONFIG.baseTemp;
     this.levelTimer = 0;
+    this.correctCondenses = 0;
+    this.totalCondenses = 0;
     this.chamber = [];
     this.spores = [];
     this.motes = [];
@@ -304,6 +306,11 @@ export class CoralAlembicEngine {
     }
     this.audio.distill();
     const meta = LEVEL_META[this.level] || { name: `Cycle ${this.level}` };
+    const accuracy = this.totalCondenses > 0
+      ? Math.round((this.correctCondenses / this.totalCondenses) * 100)
+      : 100;
+    const purityBonus = Math.round(accuracy * 2);
+    this.score += purityBonus;
     this.callbacks.onLevelComplete?.({
       level: this.level,
       levelName: meta.name,
@@ -311,6 +318,7 @@ export class CoralAlembicEngine {
       time: this.levelTimer,
       temp: Math.round(this.flaskTemp),
       charge: Math.round(this.pulseEnergy),
+      accuracy,
     });
     this.setState(GAME_STATES.LEVEL_COMPLETE);
   }
@@ -439,7 +447,9 @@ export class CoralAlembicEngine {
     const chargeRatio = this.pulseEnergy / GAME_CONFIG.maxPulse;
     this.network.update(dt, chargeRatio, this.distilledCount, this.targetDistills, ({ type, color, flask, match }) => {
       if (this.state !== GAME_STATES.PLAYING) return;
+      this.totalCondenses += 1;
       if (match) {
+        this.correctCondenses += 1;
         const reward = 60 * this.combo;
         this.score += reward;
         this.pulseEnergy = Math.min(GAME_CONFIG.maxPulse, this.pulseEnergy + 8);

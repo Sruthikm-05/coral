@@ -167,11 +167,12 @@ async function bootstrap() {
   const engine = new CoralAlembicEngine(ui.canvas, assets, audio, {
     onHudUpdate: updateHud,
     onStateChange: updateOverlays,
-    onLevelComplete: ({ level, levelName, score, time, temp, charge }) => {
+    onLevelComplete: ({ level, levelName, score, time, temp, charge, accuracy }) => {
       clearedLevels.add(level);
       saveProgress();
       renderProgression();
-      ui.lcSubtitle.textContent = `Level ${level}: ${levelName} stabilized.`;
+      const unlockNote = level === 1 ? ' — Level 2 Unlocked!' : '';
+      ui.lcSubtitle.textContent = `Level ${level}: ${levelName} stabilized (${accuracy}% purity)${unlockNote}`;
       ui.lcScore.textContent = score.toLocaleString();
       ui.lcTime.textContent = formatTime(time);
       ui.lcTemp.textContent = `${temp}°`;
